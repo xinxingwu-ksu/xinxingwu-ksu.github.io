@@ -1,0 +1,179 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Turtle and rabbit border animation</title><style>
+body{margin:0;background:#90ee90;font-family:Arial,sans-serif;padding:28px 24px;}
+.shadeboxAnt{border:1px solid #344c27;padding:36px 12px;text-align:center;font-size:clamp(16px,3.15vw,34px);font-weight:bold;}
+.shadeboxAnt {
+  position: relative;
+  overflow: visible;
+}
+.shadeboxAnt .border-animal {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  width: 24px;
+  height: 17px;
+  line-height: 0;
+  margin: 0;
+  padding: 0;
+  pointer-events: none;
+  user-select: none;
+  z-index: 10;
+}
+.shadeboxAnt .jumping-rabbit {
+  width: 21px;
+  height: 21px;
+}
+.shadeboxAnt .border-animal svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+</style></head><body><div class="shadeboxAnt" style="text-align:left;">How time flies! The <span style="color:brown;">Fall 2026</span> semester is quickly coming to an end. I hope you have enjoyed the learning journey and are proud of your progress. <br><br>
+
+If you have any questions or need additional support, <span style="color:purple;">please feel free to reach out to schedule an appointment</span>. I am always happy to help!<span class="border-animal walking-turtle"></span><span class="border-animal jumping-rabbit"></span></div><script>
+(function () {
+  if (window.__svmAnimalsRunning) return;
+  window.__svmAnimalsRunning = true;
+  const speed = 28;       // pixels per second
+  const gap = 24;         // minimum center-to-center path distance
+  const hopPeriod = 0.82; // seconds per hop
+  const jumpHeight = 10;  // pixels
+  const stance = 0.25;    // fraction of cycle spent on ground
+
+  // Side-view vector animals, facing right by default.
+  const turtleSVG = `<svg viewBox="0 0 48 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <g fill="#647d39" stroke="#38552d" stroke-width=".8">
+      <path data-part="farRear" d="M14 22 Q10 26 12 30 L19 30 Q20 28 16 23Z"/>
+      <path data-part="farFront" d="M32 22 Q29 27 31 30 L38 30 Q39 28 34 23Z"/>
+    </g>
+    <g data-part="body">
+      <path d="M9 21 L2 25 Q5 19 10 18" fill="#718f43" stroke="#38552d" stroke-width=".8"/>
+      <path d="M32 21 Q36 13 41 14 Q47 14 47 19 Q46 23 38 23 L33 25Z" fill="#86a856" stroke="#38552d" stroke-width=".8"/>
+      <circle cx="43.5" cy="17.5" r="1.15" fill="#1c2b1b"/>
+      <path d="M9 23 Q7 7 22 5 Q35 4 38 23 Q24 29 9 23Z" fill="#61743a" stroke="#34462a" stroke-width="1.3"/>
+      <path d="M12 22 Q12 10 23 8 Q32 8 35 22 M13 16 L20 12 L27 15 L33 12 M20 12 L21 22 M27 15 L29 23" fill="none" stroke="#a5ae62" stroke-width="1.1" stroke-linejoin="round"/>
+      <path d="M9 23 Q24 27 38 23" fill="none" stroke="#c3b875" stroke-width="2"/>
+    </g>
+    <g fill="#89a653" stroke="#38552d" stroke-width=".8">
+      <path data-part="rear" d="M12 22 Q8 26 10 30 L17 30 Q19 28 16 23Z"/>
+      <path data-part="front" d="M30 22 Q27 26 29 30 L36 30 Q38 28 34 23Z"/>
+    </g>
+  </svg>`;
+  const rabbitSVG = `<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <g data-part="body" stroke="#8d827a" stroke-width=".8">
+      <circle cx="6" cy="26" r="4.3" fill="#fffaf4"/>
+      <ellipse cx="18" cy="28" rx="12" ry="9" fill="#d8cfc5"/>
+      <g data-part="ears">
+        <ellipse cx="25" cy="10" rx="3.3" ry="10" transform="rotate(-20 25 10)" fill="#e4d9cf"/>
+        <ellipse cx="31" cy="10" rx="3.2" ry="10" transform="rotate(9 31 10)" fill="#eee5dc"/>
+        <ellipse cx="31" cy="10" rx="1.4" ry="7.5" transform="rotate(9 31 10)" fill="#d99e9f" stroke="none"/>
+      </g>
+      <ellipse cx="29" cy="21" rx="8" ry="7" fill="#eee5dc"/>
+      <circle cx="32" cy="19" r="1.35" fill="#302a29" stroke="none"/>
+      <circle cx="37" cy="22" r="1.3" fill="#c38b8b" stroke="none"/>
+    </g>
+    <g data-part="hind" fill="#c8bdb2" stroke="#8d827a" stroke-width=".8">
+      <ellipse cx="14" cy="31" rx="6.5" ry="6.4"/>
+      <path d="M12 34 Q19 34 23 37 Q23 39 13 39 Q9 38 12 34Z"/>
+    </g>
+    <g data-part="fore" fill="#eee5dc" stroke="#8d827a" stroke-width=".8">
+      <path d="M27 27 Q28 32 29 35 L34 37 Q35 39 30 39 L25 36 L23 30Z"/>
+    </g>
+  </svg>`;
+
+  function part(el, name, transform) {
+    const node = el.querySelector('[data-part="' + name + '"]');
+    if (node) node.setAttribute('transform', transform);
+  }
+
+  function init(el, svg) {
+    if (el.dataset.animalReady) return;
+    el.innerHTML = svg;
+    el.setAttribute('aria-hidden', 'true');
+    el.dataset.animalReady = 'true';
+  }
+
+  const smooth = v => { v = Math.max(0, Math.min(1, v)); return v*v*(3-2*v); };
+
+  // Clockwise path. Upright animals; smoothly fade hops near corners.
+  function track(d, w, h) {
+    const L = 2 * (w + h);
+    d = ((d % L) + L) % L;
+    let x, y, facing = 1, hopScale = 0, side = 0;
+    const fade = Math.min(14, w / 2);
+    if (d < w) {
+      x = d; y = 0;
+      hopScale = smooth(Math.min(x, w-x) / fade);
+    } else if (d < w + h) {
+      x = w; y = d - w;
+      side = 1;
+      facing = Math.cos(Math.PI * smooth(y / h));
+    } else if (d < 2*w + h) {
+      x = 2*w + h - d; y = h; facing = -1;
+      hopScale = smooth(Math.min(x, w-x) / fade);
+    } else {
+      x = 0; y = L - d;
+      side = 1;
+      facing = -Math.cos(Math.PI * smooth((h-y) / h));
+    }
+    // Keep a visible silhouette while turning to face the next edge.
+    facing = (facing < 0 ? -1 : 1) * (0.45 + 0.55*Math.abs(facing));
+    return {x,y,facing,hopScale,side};
+  }
+  function place(el, state, lift) {
+    el.style.left = state.x + 'px';
+    el.style.top = (state.y - lift * state.hopScale) + 'px';
+    el.style.transform = `translate(-50%, -94%) scaleX(${state.facing})`;
+  }
+
+  const clocks = new WeakMap();
+  function animate(now) {
+    document.querySelectorAll('.shadeboxAnt').forEach(box => {
+      const turtle = box.querySelector('.walking-turtle');
+      const rabbit = box.querySelector('.jumping-rabbit');
+      if (!turtle || !rabbit) return;
+      init(turtle, turtleSVG);
+      init(rabbit, rabbitSVG);
+      const w = box.clientWidth, h = box.clientHeight;
+      if (!w || !h) return;
+      if (!clocks.has(box)) clocks.set(box, now);
+      const t = (now - clocks.get(box)) / 1000;
+      const turtleD = gap + 18 + t * speed;
+
+      // Alternating footsteps and subtle shell/head movement.
+      const walk = Math.sin(t * 2 * Math.PI / 0.68);
+      const bob = Math.abs(walk) * 0.45;
+      part(turtle, 'front', `rotate(${walk * 16} 32 23)`);
+      part(turtle, 'rear', `rotate(${-walk * 16} 14 23)`);
+      part(turtle, 'farFront', `rotate(${-walk * 14} 33 23)`);
+      part(turtle, 'farRear', `rotate(${walk * 14} 15 23)`);
+      part(turtle, 'body', `translate(0 ${-bob})`);
+      place(turtle, track(turtleD, w, h), 0);
+
+      // Crouch, takeoff, ballistic arc, landing.
+      const p = (t / hopPeriod) % 1;
+      const u = Math.max(0, (p - stance) / (1 - stance));
+      const lift = jumpHeight * 4 * u * (1 - u);
+      const stride = speed * hopPeriod;
+      // Pauses during crouch and advances during flight; never overtakes.
+      const rabbitD = turtleD - gap + stride * (u - p);
+      const rabbitState = track(rabbitD, w, h);
+      // On side edges, use small leg/ear movements rather than a full leap.
+      // The same smooth envelope also prevents sudden pose changes at corners.
+      const energy = 0.22 + 0.78 * rabbitState.hopScale;
+      const crouch = p < stance ? Math.sin(Math.PI * p / stance) : 0;
+      const stretch = Math.sin(Math.PI * u);
+      const angle = p < stance ? 0 : -12 * Math.sin(2 * Math.PI * u);
+      part(rabbit, 'body', `translate(0 ${1.8 * crouch * energy}) rotate(${angle * energy} 20 29) scale(1 ${1 - 0.05 * crouch * energy})`);
+      part(rabbit, 'ears', `rotate(${(-14 * stretch + 7 * crouch) * energy} 29 17)`);
+      part(rabbit, 'hind', `rotate(${(28 * stretch - 10 * crouch) * energy} 14 31)`);
+      part(rabbit, 'fore', `rotate(${(-22 * stretch + 8 * crouch) * energy} 26 29)`);
+      place(rabbit, rabbitState, lift);
+    });
+    requestAnimationFrame(animate);
+  }
+  requestAnimationFrame(animate);
+})();
+
+</script></body></html>
